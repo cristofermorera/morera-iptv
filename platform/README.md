@@ -1,4 +1,4 @@
-# Nexo IPTV em React e Spring Boot
+# Morera IPTV em React e Spring Boot
 
 A plataforma está nesta pasta. A versão Node.js original continua executável a partir da pasta acima e usa a porta 4173. A plataforma usa a porta 8080. As listas e favoritos do servidor original existiam em memória. Importe suas listas originais na nova plataforma depois de criar as contas.
 
