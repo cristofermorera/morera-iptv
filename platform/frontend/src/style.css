@@ -345,7 +345,7 @@ td .actions{min-width:130px}
 .sports-event+.sports-event{border-top:1px dashed var(--edge)}
 .sports-event time{font-size:.83rem;font-weight:700;font-variant-numeric:tabular-nums}
 .sport-time-unknown{font-size:.75rem;color:var(--muted)}
-.sport-event-title{min-width:0;overflow-wrap:anywhere;font-size:.9rem}
+.sport-event-title{min-width:0;overflow-wrap:anywhere;font-size:.8rem}
 .sport-competitors{display:grid;gap:3px;font-weight:550}
 .sport-event-title p{margin-top:3px;font-size:.78rem}
 .sport-channels{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:4px;font-size:.78rem}
@@ -521,8 +521,24 @@ select option{background-color:var(--select-menu);color:var(--text)}
 .sport-card ul{padding:0 8px}
 .sport-card .sports-event{padding-block:5px}
 .sports-event+.sports-event{border-top:1px solid var(--guide-row-line)}
-.sport-competitors{font-weight:650}
+.sport-competitors{font-weight:550}
 .sports-event .sport-team{min-height:18px}
 .sport-event-meta{gap:2px}
 .sport-event-meta .match-status{padding:1px 5px}
 @media(max-width:560px){.sports-guide-body{padding:9px}.sport-card ul{padding:0 5px}.sports-views button{min-height:38px}}
+
+.home-shelves{display:grid;gap:13px}
+.home-shelf{min-width:0;display:grid;gap:11px;padding:14px}
+.home-shelf h2{font-size:1.05rem;font-weight:700}
+.home-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(125px,1fr);gap:9px;overflow:auto;padding:3px 3px 8px;scrollbar-width:thin;scrollbar-color:var(--accent) transparent}
+.home-tile{display:grid;align-content:start;gap:4px;min-width:0;text-align:left;border-radius:10px;border:1px solid var(--edge);background:var(--panel);color:var(--text);padding:7px;text-decoration:none}
+.home-tile:hover{border-color:var(--accent)}
+.home-tile strong{font-size:.86rem;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.home-tile small{font-size:.74rem;color:var(--muted);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.home-tile-art{display:grid;place-items:center;position:relative;min-height:59px;aspect-ratio:2.15;border-radius:6px;background:linear-gradient(125deg,#273b69,#172343);color:#c3d6ff}
+.home-purple{background:linear-gradient(125deg,#423470,#2c2355);color:#dfccff}
+.home-pink{background:linear-gradient(125deg,#542d61,#28234d);color:#ffd1ef}
+.home-cyan{background:linear-gradient(125deg,#1f4d65,#142b46);color:#b3efff}
+.home-tile-action{position:absolute;bottom:5px;right:5px;opacity:.8;width:14px;height:14px}
+.home-tile-art>svg:first-child{width:26px;height:26px}
+@media(max-width:560px){.home-tiles{grid-auto-columns:minmax(115px,42%)}.home-shelf{padding:10px}}

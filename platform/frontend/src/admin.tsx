@@ -81,7 +81,7 @@ export function Admin({ appearance }: { appearance: ReactNode }) {
     setRenaming(false)
     setMessage(data?.programs === undefined ? 'Operação concluída.' : data.programs + ' programas lidos.')
     cache.invalidateQueries({ queryKey: ['admin'] })
-    for (const key of ['lists', 'stats', 'entries', 'groups', 'platform', 'sports-guide', 'sports-options']) cache.invalidateQueries({ queryKey: [key] })
+    for (const key of ['lists', 'stats', 'entries', 'groups', 'platform', 'sports-guide', 'sports-options', 'home']) cache.invalidateQueries({ queryKey: [key] })
   } })
   const rows = Array.isArray(result.data) ? result.data : []
   const summary = result.data && !Array.isArray(result.data) ? result.data : undefined
@@ -174,6 +174,7 @@ export function Admin({ appearance }: { appearance: ReactNode }) {
     </section>}
   </>
 }
+
 
 
 

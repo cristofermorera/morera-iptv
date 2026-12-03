@@ -21,7 +21,7 @@ export function SeriesCard({ series, onOpen }: { series: SeriesTitle; onOpen: ()
 export function SeriesEpisodes({ list, group, series, selectedId, onBack, onPlay, onFavorite, favoritePending }: {
   list: string
   group: string
-  series: SeriesTitle
+  series: Pick<SeriesTitle, 'key' | 'title'>
   selectedId?: string
   onBack: () => void
   onPlay: (entry: Entry) => void
@@ -62,3 +62,4 @@ export function SeriesEpisodes({ list, group, series, selectedId, onBack, onPlay
     </div>)}
   </div>
 }
+

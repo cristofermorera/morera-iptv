@@ -2,10 +2,11 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, ChevronRight, Film, Grid2X2, Heart, Layers, LogOut, Menu, Monitor, Moon, Radio, Shield, SlidersHorizontal, Sun, Tv, UserRound, X } from 'lucide-react'
+import { CalendarDays, ChevronRight, Film, Grid2X2, Heart, House, Layers, LogOut, Menu, Monitor, Moon, Radio, Shield, SlidersHorizontal, Sun, Tv, UserRound, X } from 'lucide-react'
 import { api, ApiError, json, type Profile } from './api'
 import { Button } from './components/ui/button'
 import { Library } from './library'
+import { Home } from './home'
 import { NetworkSettings } from './network'
 import { Admin } from './admin'
 import { PageHeader } from './components/page-header'
@@ -110,9 +111,10 @@ function Layout({ profile }: { profile: Profile }) {
         <nav aria-label="Menu principal">
           <div className="nav-group">
             <p className="nav-label">Biblioteca</p>
+            <NavLink end to="/" className="nav" onClick={closeMenu}><House aria-hidden="true" /><span>Início</span></NavLink>
             {libraryLinks.map(({ view: key, label, icon: Icon }) => {
-              const active = location.pathname === '/' && view === key
-              return <Link key={label} to={key ? '/?view=' + key : '/'} className="nav" aria-current={active ? 'page' : undefined} onClick={closeMenu}>
+              const active = location.pathname === '/biblioteca' && view === key
+              return <Link key={label} to={key ? '/biblioteca?view=' + key : '/biblioteca'} className="nav" aria-current={active ? 'page' : undefined} onClick={closeMenu}>
                 <Icon aria-hidden="true" /><span>{label}</span><ChevronRight className="nav-indicator" aria-hidden="true" />
               </Link>
             })}
@@ -142,6 +144,7 @@ function Layout({ profile }: { profile: Profile }) {
 }
 
 function App() {
+  const location = useLocation()
   const { theme, setTheme } = useTheme()
   const auth = useQuery({ queryKey: ['account'], queryFn: async () => {
     try { return await api<Profile>('/api/auth/me') }
@@ -163,7 +166,8 @@ function App() {
     <Route path="/recuperar" element={<AccountScreen key="forgot" mode="forgot" appearance={appearance} />} />
     <Route path="/redefinir" element={<AccountScreen key="reset" mode="reset" appearance={appearance} />} />
     <Route element={auth.data ? <Layout profile={auth.data} /> : <Navigate to="/login" replace />}>
-      <Route index element={<Library appearance={appearance} />} />
+      <Route index element={new URLSearchParams(location.search).has('view') ? <Navigate to={'/biblioteca' + location.search} replace /> : <Home appearance={appearance} />} />
+      <Route path="biblioteca" element={<Library appearance={appearance} />} />
       <Route path="jogos" element={<SportsGuide appearance={appearance} />} />
       <Route path="configuracoes" element={<><PageHeader title="Configurações" description="Gerencie a rede e a conectividade do IPTV." appearance={appearance} /><NetworkSettings /></>} />
       <Route path="admin" element={auth.data?.role === 'ADMIN' ? <Admin appearance={appearance} /> : <Navigate to="/" replace />} />
@@ -173,6 +177,7 @@ function App() {
 }
 
 createRoot(document.getElementById('root')!).render(<QueryClientProvider client={client}><BrowserRouter><App /></BrowserRouter></QueryClientProvider>)
+
 
 
 

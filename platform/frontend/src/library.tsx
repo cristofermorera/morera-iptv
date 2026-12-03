@@ -18,7 +18,7 @@ const kinds = [
   { key: 'favorites', label: 'Favoritos', icon: Heart, color: 'pink' },
 ] as const
 
-function ImportDialog({ onClose, onImport }: { onClose: () => void; onImport: (id: string) => void }) {
+export function ImportDialog({ onClose, onImport }: { onClose: () => void; onImport: (id: string) => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [mode, setMode] = useState('xtream')
   const options = useQuery({ queryKey: ['network'], queryFn: () => api<NetworkOptions>('/api/network') })
@@ -73,49 +73,63 @@ export function Player({ entry }: { entry?: Entry }) {
     let hls: Hls | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     let attempts = 0
+    let connection = 0
+    let exhausted = false
     let stable: ReturnType<typeof setTimeout> | undefined
     const stop = new AbortController()
     const teardown = () => {
+      connection++
+      media.onerror = null
+      media.onplaying = null
+      media.onloadedmetadata = null
+      media.ontimeupdate = null
       hls?.destroy()
       hls = undefined
-      media.onerror = null
       media.pause()
       media.removeAttribute('src')
       media.load()
     }
-    function retry() {
-      if (stopped || timer) return
+    function retry(message = 'Confira a conexão ou selecione outro item.') {
+      if (stopped || timer || exhausted) return
       clearTimeout(stable)
+      teardown()
       if (attempts >= 3) {
+        exhausted = true
         setState('Indisponível')
-        setDetail('Confira a conexão ou selecione outro item.')
+        setDetail(message)
         return
       }
       setState('Reconectando')
       setDetail('Falha transitória na reprodução.')
       timer = setTimeout(() => { timer = undefined; start() }, 1000 * 2 ** attempts++)
     }
-    function play() {
-      media!.play().catch(error => {
-        if (stopped) return
-        if (error.name === 'NotAllowedError') { setState('Pronto'); setDetail('Use o botão de reprodução do vídeo.') }
-      })
-    }
     async function start() {
-      teardown()
+      const activeConnection = ++connection
+      const isActive = () => !stopped && activeConnection === connection
+      function play() {
+        if (!isActive()) return
+        media!.play().catch(error => {
+          if (!isActive() || error.name === 'AbortError') return
+          if (error.name === 'NotAllowedError') {
+            setState('Pronto')
+            setDetail('Use o botão de reprodução do vídeo.')
+          } else {
+            retry('O navegador não conseguiu reproduzir esta mídia.')
+          }
+        })
+      }
       setState(attempts ? 'Reconectando' : 'Carregando')
       setDetail('')
       try {
         const source = await api<{ url: string; hls: boolean }>('/api/playback/' + entry!.id, { signal: stop.signal })
-        if (stopped) return
+        if (!isActive()) return
         media!.onplaying = () => {
           setState('Reproduzindo'); setDetail('')
           clearTimeout(stable)
           stable = setTimeout(() => { attempts = 0 }, 30_000)
         }
         media!.onerror = () => {
-          if (media!.error?.code === MediaError.MEDIA_ERR_NETWORK) retry()
-          else { setState('Indisponível'); setDetail('O navegador não conseguiu reproduzir esta mídia.') }
+          retry('O navegador não conseguiu reproduzir esta mídia.')
         }
         media!.onloadedmetadata = () => {
           if (entry!.type !== 'live' && current.current?.id === entry!.id && Number.isFinite(media!.duration))
@@ -123,15 +137,13 @@ export function Player({ entry }: { entry?: Entry }) {
         }
         media!.ontimeupdate = () => { current.current = { id: entry!.id, time: media!.currentTime } }
         if (source.hls && !media!.canPlayType('application/vnd.apple.mpegurl')) {
-          const { default: HlsPlayer, ErrorTypes } = await import('hls.js')
-          if (stopped) return
+          const { default: HlsPlayer } = await import('hls.js')
+          if (!isActive()) return
           if (HlsPlayer.isSupported()) {
             hls = new HlsPlayer()
             hls.on(HlsPlayer.Events.MANIFEST_PARSED, play)
             hls.on(HlsPlayer.Events.ERROR, (_, data) => {
-              if (!data.fatal) return
-              if (data.type === ErrorTypes.NETWORK_ERROR) retry()
-              else { setState('Indisponível'); setDetail('O formato ou codec da mídia pode ser incompatível.') }
+              if (isActive() && data.fatal) retry('O formato ou codec da mídia pode ser incompatível.')
             })
             hls.loadSource(source.url)
             hls.attachMedia(media!)
@@ -141,13 +153,20 @@ export function Player({ entry }: { entry?: Entry }) {
         media!.src = source.url
         play()
       } catch (error) {
-        if (stopped) return
+        if (!isActive()) return
         if (typeof error === 'object' && error && 'status' in error && Number(error.status) < 500) {
           setState('Indisponível'); setDetail(error instanceof Error ? error.message : 'Fonte indisponível.')
         } else retry()
       }
     }
-    function online() { if (attempts > 0 || timer) { clearTimeout(timer); timer = undefined; attempts = 0; start() } }
+    function online() {
+      if (!timer && !exhausted) return
+      clearTimeout(timer)
+      timer = undefined
+      attempts = 0
+      exhausted = false
+      start()
+    }
     window.addEventListener('online', online)
     start()
     return () => { stopped = true; stop.abort(); clearTimeout(timer); clearTimeout(stable); teardown(); window.removeEventListener('online', online) }
@@ -177,7 +196,8 @@ export function Library({ appearance }: { appearance: ReactNode }) {
   const [openSeries, setOpenSeries] = useState<{ item: SeriesTitle; scope: string }>()
   useEffect(() => { const timer = setTimeout(() => setTerm(search.trim()), 250); return () => clearTimeout(timer) }, [search])
   const lists = useQuery({ queryKey: ['lists'], queryFn: () => api<Playlist[]>('/api/lists') })
-  const list = chosen || lists.data?.[0]?.id || ''
+  const linkedList = params.get('list')
+  const list = chosen || lists.data?.find(item => item.id === linkedList)?.id || lists.data?.[0]?.id || ''
   const path = '/api/lists/' + list
   const groups = useQuery({ queryKey: ['groups', list, view], enabled: !!list, queryFn: () => api<Group[]>(path + '/categories?' + new URLSearchParams({ view })) })
   const stats = useQuery({ queryKey: ['stats', list], enabled: !!list, queryFn: () => api<Record<string, number>>(path + '/stats') })
@@ -192,19 +212,30 @@ export function Library({ appearance }: { appearance: ReactNode }) {
     getNextPageParam: (last, pages) => pages.length * 100 < last.total ? pages.length : undefined,
   })
   const seriesScope = JSON.stringify([list, view, category, term])
-  const opened = openSeries?.scope === seriesScope ? openSeries.item : undefined
+  const linkKey = view === 'series' && list && list === linkedList ? params.get('series') : null
+  const linkedSeries = linkKey ? { key: linkKey, title: params.get('title') || linkKey } : undefined
+  const opened = openSeries?.scope === seriesScope ? openSeries.item : linkedSeries
+  const openedGroup = linkedSeries && opened === linkedSeries ? params.get('group') || '' : category
+  function closeSeries() {
+    setOpenSeries(undefined)
+    if (!linkKey) return
+    const next = new URLSearchParams(params)
+    for (const key of ['series', 'title', 'group']) next.delete(key)
+    setParams(next, { replace: true })
+  }
   const titles = series.data?.pages.flatMap(page => page.series) ?? []
   const visibleItems = view === 'series' ? series : items
   const favorite = useMutation({ mutationFn: (entry: Entry) => api<void>('/api/favorites/' + entry.id, { method: entry.favorite ? 'DELETE' : 'PUT' }), onSuccess: () => {
     cache.invalidateQueries({ queryKey: ['entries', list] })
     cache.invalidateQueries({ queryKey: ['series-episodes', list] })
     cache.invalidateQueries({ queryKey: ['stats', list] })
+    cache.invalidateQueries({ queryKey: ['home'] })
     cache.invalidateQueries({ queryKey: ['groups', list, 'favorites'] })
   } })
   useEffect(() => {
     setCategory(''); setCategoryQuery(''); setCategoryLimit(categoriesPerPage)
   }, [view])
-  function changeView(next: string) { setParams(next === 'all' ? {} : { view: next }) }
+  function changeView(next: string) { setParams({ ...(next === 'all' ? {} : { view: next }), ...(linkedList ? { list: linkedList } : {}) }) }
   function changeList(id: string) { setChosen(id); changeView('all'); setCategory(''); setCategoryQuery(''); setCategoryLimit(categoriesPerPage); setSelected(undefined); setSearch(''); setTerm('') }
   const options = groups.data ?? []
   const visible = options.filter(group => group.name.toLocaleLowerCase('pt-BR').includes(categoryQuery.toLocaleLowerCase('pt-BR').trim()))
@@ -235,8 +266,8 @@ export function Library({ appearance }: { appearance: ReactNode }) {
         <label className="search"><Search /><input type="search" aria-label="Buscar na biblioteca" placeholder={view === 'series' ? 'Buscar série ou episódio' : 'Buscar na biblioteca'} value={search} onChange={event => setSearch(event.target.value)} /></label>
         <div className="items">
           {view === 'series' ? opened
-            ? <SeriesEpisodes key={seriesScope + opened.key} list={list} group={category} series={opened} selectedId={selected?.id}
-                onBack={() => setOpenSeries(undefined)} onPlay={setSelected} onFavorite={favorite.mutate} favoritePending={favorite.isPending} />
+            ? <SeriesEpisodes key={seriesScope + opened.key} list={list} group={openedGroup} series={opened} selectedId={selected?.id}
+                onBack={closeSeries} onPlay={setSelected} onFavorite={favorite.mutate} favoritePending={favorite.isPending} />
             : titles.map(title => <SeriesCard key={title.key} series={title} onOpen={() => setOpenSeries({ item: title, scope: seriesScope })} />)
             : entries.map(entry => <div className={'row' + (entry.id === selected?.id ? ' current' : '')} key={entry.id}>
           <button className="channel" type="button" onClick={() => setSelected(entry)}><Play /><span>{entry.name}<small>{entry.group}</small></span></button>
@@ -248,9 +279,10 @@ export function Library({ appearance }: { appearance: ReactNode }) {
       </section></div>
     {selected && <div className="network-shortcut"><Button variant="outline" onClick={() => setDiagnosing(value => !value)}>{diagnosing ? 'Fechar diagnóstico' : 'Diagnosticar reprodução'}</Button></div>}
     {selected && diagnosing && <NetworkSettings channel={selected.id} />}
-    {importing && <ImportDialog onClose={() => setImporting(false)} onImport={id => { changeList(id); setImporting(false); cache.invalidateQueries({ queryKey: ['lists'] }) }} />}
+    {importing && <ImportDialog onClose={() => setImporting(false)} onImport={id => { changeList(id); setImporting(false); cache.invalidateQueries({ queryKey: ['lists'] }); cache.invalidateQueries({ queryKey: ['home'] }) }} />}
   </>
 }
+
 
 
 

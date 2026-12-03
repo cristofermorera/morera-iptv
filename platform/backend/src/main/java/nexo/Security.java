@@ -67,7 +67,7 @@ class Security {
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/forgot", "/api/auth/reset").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/**", "/media/**").authenticated()
-                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/login", "/recuperar", "/redefinir", "/configuracoes", "/jogos", "/admin", "/admin/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/login", "/recuperar", "/redefinir", "/configuracoes", "/jogos", "/biblioteca", "/admin", "/admin/**").permitAll()
                 .anyRequest().denyAll())
             .oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(req -> {
                 if (List.of("/api/auth/login", "/api/auth/forgot", "/api/auth/reset").contains(req.getServletPath())) return null;
@@ -78,6 +78,7 @@ class Security {
             .build();
     }
 }
+
 
 
 
